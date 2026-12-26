@@ -19,6 +19,7 @@ class Payslip extends Model
         'nominal_dinas',
         'nominal_bensin',
         'jumlah_hari_izin',
+        'total_jam_izin',
         'potongan_izin',
         'pph21',
         'total_gaji_bersih',

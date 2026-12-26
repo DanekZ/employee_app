@@ -18,6 +18,7 @@ class OfficeTrip extends Model
         'alasan',
         'alat_transportasi',
         'peran_kendaraan',
+        'jumlah_keperluan',
         'menumpang_user_id',
         'status',
         'approved_by',

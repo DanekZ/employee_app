@@ -138,7 +138,7 @@
                             <span class="font-semibold text-rose-500" x-text="'-Rp ' + Number(selectedSlip?.potongan_absen || 0).toLocaleString('id-ID')"></span>
                         </div>
                         <div class="flex justify-between text-gray-700">
-                            <span>Potongan Izin (<span x-text="selectedSlip?.jumlah_hari_izin"></span> Hari)</span>
+                            <span>Potongan Izin (<span x-text="Number(selectedSlip?.total_jam_izin || 0) > 0 ? selectedSlip?.total_jam_izin + ' Jam' : selectedSlip?.jumlah_hari_izin + ' Pengajuan'"></span>)</span>
                             <span class="font-semibold text-rose-500" x-text="'-Rp ' + Number(selectedSlip?.potongan_izin || 0).toLocaleString('id-ID')"></span>
                         </div>
                     </div>

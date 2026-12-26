@@ -18,18 +18,34 @@ class ApprovalController extends Controller
         $bawahanIds = $request->user()->bawahan()->pluck('id');
 
         $izin = LeaveRequest::whereIn('user_id', $bawahanIds)
-            ->where('status', 'pending')->with('user')->latest()->get();
+            ->where('status', 'pending')->with('user')->latest()->paginate(15, ['*'], 'izin_page')->withQueryString();
 
         $lembur = OvertimeRequest::whereIn('user_id', $bawahanIds)
-            ->where('status', 'pending')->with('user')->latest()->get();
+            ->where('status', 'pending')->with('user')->latest()->paginate(15, ['*'], 'lembur_page')->withQueryString();
 
         $dinas = OfficeTrip::whereIn('user_id', $bawahanIds)
-            ->where('status', 'pending')->with(['user', 'menumpangDengan'])->latest()->get();
+            ->where('status', 'pending')->with(['user', 'menumpangDengan'])->latest()->paginate(15, ['*'], 'dinas_page')->withQueryString();
+
+        $pageParams = [
+            'izin_page' => $izin,
+            'lembur_page' => $lembur,
+            'dinas_page' => $dinas,
+        ];
+
+        foreach ($pageParams as $param => $paginator) {
+            if ($paginator->isEmpty() && $paginator->currentPage() > 1) {
+                $query = $request->query();
+                $query[$param] = max(1, $paginator->lastPage());
+
+                return redirect()->route('approval.index', $query);
+            }
+        }
 
         return view('approval.index', [
             'izin' => $izin,
             'lembur' => $lembur,
             'dinas' => $dinas,
+            'activeTab' => $request->input('tab', 'izin'),
         ]);
     }
 
@@ -185,12 +201,17 @@ class ApprovalController extends Controller
     {
         $userId = $request->input('user_id');
         $status = $request->input('status');
-        $bulan = $request->input('bulan');
+        $tanggalMulai = $request->input('tanggal_mulai');
+        $tanggalSelesai = $request->input('tanggal_selesai');
+
+        if ($tanggalMulai && $tanggalSelesai && $tanggalMulai > $tanggalSelesai) {
+            [$tanggalMulai, $tanggalSelesai] = [$tanggalSelesai, $tanggalMulai];
+        }
 
         $userRole = $request->user()->role;
         $bawahanIds = $userRole === 'atasan' ? $request->user()->bawahan()->pluck('id') : null;
 
-        $applyFilters = function ($query) use ($userId, $status, $bulan, $userRole, $bawahanIds) {
+        $applyFilters = function ($query, string $dateColumn) use ($userId, $status, $tanggalMulai, $tanggalSelesai, $userRole, $bawahanIds) {
             if ($userRole === 'atasan' && $bawahanIds !== null) {
                 $query->whereIn('user_id', $bawahanIds);
             }
@@ -200,25 +221,27 @@ class ApprovalController extends Controller
             if ($status) {
                 $query->where('status', $status);
             }
-            if ($bulan) {
-                $parsed = Carbon::parse($bulan);
-                $query->whereYear('created_at', $parsed->year)
-                    ->whereMonth('created_at', $parsed->month);
+            if ($tanggalMulai && $tanggalSelesai) {
+                $query->whereBetween($dateColumn, [$tanggalMulai, $tanggalSelesai]);
+            } elseif ($tanggalMulai) {
+                $query->whereDate($dateColumn, '>=', $tanggalMulai);
+            } elseif ($tanggalSelesai) {
+                $query->whereDate($dateColumn, '<=', $tanggalSelesai);
             }
 
             return $query;
         };
 
         $izinQuery = LeaveRequest::with('user');
-        $applyFilters($izinQuery);
+        $applyFilters($izinQuery, 'tanggal_mulai');
         $izin = (clone $izinQuery)->latest()->paginate(15, ['*'], 'izin_page')->withQueryString();
 
         $lemburQuery = OvertimeRequest::with('user');
-        $applyFilters($lemburQuery);
+        $applyFilters($lemburQuery, 'tanggal');
         $lembur = (clone $lemburQuery)->latest()->paginate(15, ['*'], 'lembur_page')->withQueryString();
 
         $dinasQuery = OfficeTrip::with(['user', 'menumpangDengan']);
-        $applyFilters($dinasQuery);
+        $applyFilters($dinasQuery, 'tanggal');
         $dinas = (clone $dinasQuery)->latest()->paginate(15, ['*'], 'dinas_page')->withQueryString();
 
         $totalIzinApproved = (clone $izinQuery)->where('status', 'approved')->count();
@@ -242,7 +265,8 @@ class ApprovalController extends Controller
             'karyawanList' => $karyawanList,
             'selectedUserId' => $userId,
             'selectedStatus' => $status,
-            'selectedBulan' => $bulan,
+            'selectedTanggalMulai' => $tanggalMulai,
+            'selectedTanggalSelesai' => $tanggalSelesai,
             'totalIzinApproved' => $totalIzinApproved,
             'totalIzinPending' => $totalIzinPending,
             'totalIzinRejected' => $totalIzinRejected,

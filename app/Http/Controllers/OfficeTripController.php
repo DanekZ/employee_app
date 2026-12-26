@@ -43,6 +43,7 @@ class OfficeTripController extends Controller
             'jam_kembali' => 'required|date_format:H:i|after:jam_keluar',
             'alat_transportasi' => 'required|in:kendaraan_dinas,kendaraan_pribadi,transportasi_umum',
             'peran_kendaraan' => 'nullable|in:bawa_sendiri,menumpang',
+            'jumlah_keperluan' => 'nullable|integer|min:1',
             'menumpang_user_id' => 'nullable|required_if:peran_kendaraan,menumpang|exists:users,id',
             'alasan' => 'required|string',
         ], [
@@ -64,6 +65,12 @@ class OfficeTripController extends Controller
         } else {
             $validated['peran_kendaraan'] = null;
             $validated['menumpang_user_id'] = null;
+        }
+
+        if (($request->user()->divisi ?? 'non_marketing') === 'marketing') {
+            $validated['jumlah_keperluan'] = max(1, (int) ($validated['jumlah_keperluan'] ?? 1));
+        } else {
+            $validated['jumlah_keperluan'] = 1;
         }
 
         $request->user()->officeTrips()->create($validated);

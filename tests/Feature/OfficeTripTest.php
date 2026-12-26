@@ -184,3 +184,25 @@ test('pengajuan dinas gagal jika menumpang tetapi tidak memilih rekan kerja', fu
 
     $response->assertSessionHasErrors(['menumpang_user_id']);
 });
+
+test('marketing employee can submit office trip with multiple jumlah_keperluan', function () {
+    $marketing = User::factory()->create(['role' => 'karyawan', 'divisi' => 'marketing']);
+
+    $response = $this->actingAs($marketing)->post(route('dinas.store'), [
+        'tanggal' => '2026-12-15',
+        'tujuan_alamat' => 'Klien A, Klien B',
+        'jam_keluar' => '09:00',
+        'jam_kembali' => '14:00',
+        'alat_transportasi' => 'kendaraan_pribadi',
+        'peran_kendaraan' => 'bawa_sendiri',
+        'jumlah_keperluan' => 3,
+        'alasan' => 'Kunjungan 3 klien',
+    ]);
+
+    $response->assertRedirect(route('dinas.index'));
+
+    $this->assertDatabaseHas('office_trips', [
+        'user_id' => $marketing->id,
+        'jumlah_keperluan' => 3,
+    ]);
+});

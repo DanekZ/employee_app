@@ -106,3 +106,40 @@ test('atasan can view approval page with jam column for izin and dinas', functio
     $response->assertSee('PT Mitra Sejahtera');
     $response->assertSee('09:00 - 12:00');
 });
+
+test('approval page paginates pending requests and preserves tab and page after approval', function () {
+    $atasan = User::factory()->create(['role' => 'atasan']);
+    $karyawan = User::factory()->create(['role' => 'karyawan', 'atasan_id' => $atasan->id]);
+
+    $requests = [];
+    for ($i = 1; $i <= 17; $i++) {
+        $requests[] = LeaveRequest::create([
+            'user_id' => $karyawan->id,
+            'jenis' => 'tidak_masuk',
+            'tujuan' => "Keperluan {$i}",
+            'tanggal_mulai' => '2026-12-10',
+            'keterangan' => "Alasan {$i}",
+            'status' => 'pending',
+        ]);
+    }
+
+    // Halaman 2 harus tampil dan berisi item sisa
+    $responsePage2 = $this->actingAs($atasan)->get(route('approval.index', ['tab' => 'izin', 'izin_page' => 2]));
+    $responsePage2->assertStatus(200);
+
+    // Approve salah satu item dari halaman 2 -> tetap kembali ke halaman 2 (masih ada 1 item di page 2)
+    $referer = route('approval.index', ['tab' => 'izin', 'izin_page' => 2]);
+    $approveResponse = $this->actingAs($atasan)
+        ->from($referer)
+        ->patch(route('izin.approve', $requests[0]->id));
+
+    $approveResponse->assertRedirect($referer);
+
+    // Approve item terakhir di halaman 2 -> saat load page 2 yang sudah kosong, otomatis redirect ke page 1
+    $this->actingAs($atasan)
+        ->from($referer)
+        ->patch(route('izin.approve', $requests[1]->id));
+
+    $emptyPage2Response = $this->actingAs($atasan)->get($referer);
+    $emptyPage2Response->assertRedirect(route('approval.index', ['tab' => 'izin', 'izin_page' => 1]));
+});

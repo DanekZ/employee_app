@@ -16,42 +16,57 @@ class PayslipService
     public function generate(User $user, string $periode): Payslip
     {
         $setting = SalarySetting::firstOrCreate([], [
+            'metode_perhitungan' => 'proporsional_173',
             'rate_lembur_per_jam' => 0,
             'rate_dinas_per_jam' => 0,
             'potongan_per_hari_alpha' => 0,
             'potongan_per_hari_izin' => 0,
             'uang_saku_dinas_per_hari' => 0,
             'uang_bensin_per_dinas' => 0,
+            'tarif_dinas_non_marketing' => 15000,
+            'tarif_dinas_marketing' => 7500,
         ]);
 
         [$tahun, $bulan] = explode('-', $periode);
 
-        // 1. Lembur (approved) — menambah gaji berdasarkan jam
-        $totalJamLembur = OvertimeRequest::where('user_id', $user->id)
+        $gajiPokok = (float) ($user->gaji_pokok ?? 0);
+        $ratePerJam173 = $gajiPokok / 173;
+        $isProporsional = ($setting->metode_perhitungan ?? 'proporsional_173') === 'proporsional_173';
+
+        // 1. Lembur (approved) — menambah gaji berdasarkan jam (desimal)
+        $totalJamLembur = round(OvertimeRequest::where('user_id', $user->id)
             ->where('status', 'approved')
             ->whereYear('tanggal', $tahun)
             ->whereMonth('tanggal', $bulan)
             ->get()
             ->sum(function ($item) {
                 if ($item->jam_mulai && $item->jam_selesai) {
-                    return Carbon::parse($item->jam_mulai)->diffInHours(Carbon::parse($item->jam_selesai));
+                    $mulai = Carbon::parse($item->jam_mulai);
+                    $selesai = Carbon::parse($item->jam_selesai);
+                    if ($selesai->greaterThan($mulai)) {
+                        return $mulai->diffInMinutes($selesai) / 60;
+                    }
                 }
 
                 return 0;
-            });
+            }), 2);
 
-        $nominalLembur = $totalJamLembur * ($setting->rate_lembur_per_jam ?? 0);
+        $nominalLembur = $isProporsional
+            ? round($totalJamLembur * $ratePerJam173, 2)
+            : round($totalJamLembur * ($setting->rate_lembur_per_jam ?? 0), 2);
 
-        // 2. Alpha — mengurangi gaji
+        // 2. Alpha — mengurangi gaji (8 jam/hari pada mode 1/173, atau flat per hari)
         $jumlahHariAlpha = Attendance::where('user_id', $user->id)
             ->where('status', 'alpha')
             ->whereYear('tanggal', $tahun)
             ->whereMonth('tanggal', $bulan)
             ->count();
 
-        $potonganAbsen = $jumlahHariAlpha * ($setting->potongan_per_hari_alpha ?? 0);
+        $potonganAbsen = $isProporsional
+            ? round(($jumlahHariAlpha * 8) * $ratePerJam173, 2)
+            : round($jumlahHariAlpha * ($setting->potongan_per_hari_alpha ?? 0), 2);
 
-        // 3. Dinas (approved) — menambah gaji (per jam atau per hari)
+        // 3. Dinas (approved)
         $officeTrips = OfficeTrip::where('user_id', $user->id)
             ->where('status', 'approved')
             ->whereYear('tanggal', $tahun)
@@ -59,18 +74,32 @@ class PayslipService
             ->get();
 
         $jumlahHariDinas = $officeTrips->count();
-        $totalJamDinas = $officeTrips->sum(function ($item) {
-            if ($item->jam_keluar && $item->jam_kembali) {
-                return Carbon::parse($item->jam_keluar)->diffInHours(Carbon::parse($item->jam_kembali));
+
+        if ($isProporsional) {
+            if (($user->divisi ?? 'non_marketing') === 'marketing') {
+                $totalKeperluan = $officeTrips->sum(fn ($item) => max(1, (int) ($item->jumlah_keperluan ?? 1)));
+                $nominalDinas = round($totalKeperluan * ($setting->tarif_dinas_marketing ?? 7500), 2);
+            } else {
+                $nominalDinas = round($jumlahHariDinas * ($setting->tarif_dinas_non_marketing ?? 15000), 2);
             }
-
-            return 8; // default 8 jam jika tidak ada jam
-        });
-
-        if (($setting->rate_dinas_per_jam ?? 0) > 0) {
-            $nominalDinas = $totalJamDinas * $setting->rate_dinas_per_jam;
         } else {
-            $nominalDinas = $jumlahHariDinas * ($setting->uang_saku_dinas_per_hari ?? 0);
+            $totalJamDinas = $officeTrips->sum(function ($item) {
+                if ($item->jam_keluar && $item->jam_kembali) {
+                    $keluar = Carbon::parse($item->jam_keluar);
+                    $kembali = Carbon::parse($item->jam_kembali);
+                    if ($kembali->greaterThan($keluar)) {
+                        return $keluar->diffInMinutes($kembali) / 60;
+                    }
+                }
+
+                return 8; // default 8 jam jika tidak ada jam
+            });
+
+            if (($setting->rate_dinas_per_jam ?? 0) > 0) {
+                $nominalDinas = round($totalJamDinas * $setting->rate_dinas_per_jam, 2);
+            } else {
+                $nominalDinas = round($jumlahHariDinas * ($setting->uang_saku_dinas_per_hari ?? 0), 2);
+            }
         }
 
         // Uang Bensin Flat: Hanya untuk dinas kendaraan pribadi dengan peran membawa kendaraan sendiri
@@ -79,22 +108,52 @@ class PayslipService
         });
 
         $jumlahDinasBawaKendaraan = $dinasBawaKendaraan->count();
-        $nominalBensin = $jumlahDinasBawaKendaraan * ($setting->uang_bensin_per_dinas ?? 0);
+        $nominalBensin = round($jumlahDinasBawaKendaraan * ($setting->uang_bensin_per_dinas ?? 0), 2);
 
-        // 4. Izin (approved) — mengurangi gaji
-        $jumlahHariIzin = LeaveRequest::where('user_id', $user->id)
+        // 4. Izin (approved, hanya tidak_masuk & keluar_kantor) — mengurangi gaji
+        $izinRequests = LeaveRequest::where('user_id', $user->id)
             ->where('status', 'approved')
+            ->whereIn('jenis', ['tidak_masuk', 'keluar_kantor'])
             ->whereYear('tanggal_mulai', $tahun)
             ->whereMonth('tanggal_mulai', $bulan)
-            ->count();
+            ->get();
 
-        $potonganIzin = $jumlahHariIzin * ($setting->potongan_per_hari_izin ?? 0);
+        $jumlahHariIzin = $izinRequests->count();
+        $totalJamIzin = round($izinRequests->sum(function ($item) {
+            if ($item->jenis === 'tidak_masuk') {
+                if ($item->tanggal_mulai && $item->tanggal_selesai && $item->tanggal_selesai >= $item->tanggal_mulai) {
+                    $days = Carbon::parse($item->tanggal_mulai)->diffInDays(Carbon::parse($item->tanggal_selesai)) + 1;
+
+                    return $days * 8;
+                }
+
+                return 8;
+            }
+
+            if ($item->jenis === 'keluar_kantor') {
+                if ($item->jam_mulai && $item->jam_selesai) {
+                    $mulai = Carbon::parse($item->jam_mulai);
+                    $selesai = Carbon::parse($item->jam_selesai);
+                    if ($selesai->greaterThan($mulai)) {
+                        return $mulai->diffInMinutes($selesai) / 60;
+                    }
+                }
+                if ($item->durasi_menit && $item->durasi_menit > 0) {
+                    return $item->durasi_menit / 60;
+                }
+            }
+
+            return 0;
+        }), 2);
+
+        $potonganIzin = $isProporsional
+            ? round($totalJamIzin * $ratePerJam173, 2)
+            : round($jumlahHariIzin * ($setting->potongan_per_hari_izin ?? 0), 2);
 
         // 5. PPh 21 — default 0
         $pph21 = 0;
 
         // 6. Total Gaji Bersih
-        $gajiPokok = $user->gaji_pokok ?? 0;
         $totalGajiBersih = $gajiPokok
             + $nominalLembur
             + $nominalDinas
@@ -116,6 +175,7 @@ class PayslipService
                 'nominal_dinas' => $nominalDinas,
                 'nominal_bensin' => $nominalBensin,
                 'jumlah_hari_izin' => $jumlahHariIzin,
+                'total_jam_izin' => $totalJamIzin,
                 'potongan_izin' => $potonganIzin,
                 'pph21' => $pph21,
                 'total_gaji_bersih' => max(0, $totalGajiBersih),

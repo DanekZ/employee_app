@@ -12,7 +12,7 @@
 
     <!-- Filter Card -->
     <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-200">
-        <form method="GET" action="{{ route('approval.rekap') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <form method="GET" action="{{ route('approval.rekap') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <input type="hidden" name="tab" :value="activeTab">
 
             <!-- Filter Karyawan -->
@@ -39,10 +39,17 @@
                 </select>
             </div>
 
-            <!-- Filter Bulan -->
+            <!-- Filter Tanggal Mulai -->
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Filter Bulan</label>
-                <input type="month" name="bulan" value="{{ $selectedBulan }}" 
+                <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Tanggal Mulai</label>
+                <input type="date" name="tanggal_mulai" value="{{ $selectedTanggalMulai }}" 
+                       class="w-full text-sm border-gray-300 rounded-xl focus:ring-rose-500 focus:border-rose-500 bg-gray-50/50 py-2">
+            </div>
+
+            <!-- Filter Tanggal Selesai -->
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Tanggal Selesai</label>
+                <input type="date" name="tanggal_selesai" value="{{ $selectedTanggalSelesai }}" 
                        class="w-full text-sm border-gray-300 rounded-xl focus:ring-rose-500 focus:border-rose-500 bg-gray-50/50 py-2">
             </div>
 
@@ -51,7 +58,7 @@
                 <button type="submit" class="flex-1 py-2.5 px-4 bg-rose-800 hover:bg-rose-900 text-white rounded-xl text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-filter"></i> Filter
                 </button>
-                @if(request()->anyFilled(['user_id', 'status', 'bulan']))
+                @if(request()->anyFilled(['user_id', 'status', 'tanggal_mulai', 'tanggal_selesai']))
                     <a href="{{ route('approval.rekap') }}" class="py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center" title="Reset Filter">
                         <i class="fa-solid fa-rotate-left"></i>
                     </a>

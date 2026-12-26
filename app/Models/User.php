@@ -3,13 +3,14 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
@@ -22,6 +23,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'divisi',
         'atasan_id',
         'gaji_pokok',
     ];
@@ -49,31 +51,38 @@ class User extends Authenticatable
         ];
     }
 
-    public function atasan(){
+    public function atasan()
+    {
         return $this->belongsTo(User::class, 'atasan_id');
     }
 
-    public function bawahan(){
+    public function bawahan()
+    {
         return $this->hasMany(User::class, 'atasan_id');
     }
 
-    public function attendances(){
+    public function attendances()
+    {
         return $this->hasMany(Attendance::class);
     }
 
-    public function overtimeRequests(){
+    public function overtimeRequests()
+    {
         return $this->hasMany(OvertimeRequest::class);
     }
 
-    public function officeTrips(){
+    public function officeTrips()
+    {
         return $this->hasMany(OfficeTrip::class);
     }
 
-    public function payslips(){
+    public function payslips()
+    {
         return $this->hasMany(Payslip::class);
     }
 
-    public function leaveRequests(){
+    public function leaveRequests()
+    {
         return $this->hasMany(LeaveRequest::class);
     }
 }

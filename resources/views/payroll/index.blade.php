@@ -159,45 +159,155 @@
     </div>
 
     <!-- TAB 2: SETTING RATE GLOBAL -->
-    <div x-show="activeTab === 'settings'" class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm max-w-2xl">
+    <div x-show="activeTab === 'settings'" x-data="{ metode: '{{ old('metode_perhitungan', $setting->metode_perhitungan ?? 'proporsional_173') }}' }" class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm max-w-2xl">
         <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2 mb-4">
-            <i class="fa-solid fa-coins text-rose-800"></i> Setting Nominal & Rate Per Jam/Hari
+            <i class="fa-solid fa-coins text-rose-800"></i> Setting Metode & Tarif Penggajian
         </h3>
 
         <form method="POST" action="{{ route('penggajian.update-settings') }}" class="space-y-4">
             @csrf
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Tarif Lembur (Per Jam)</label>
-                <div class="relative">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
-                    <input 
-                        type="number" 
-                        name="rate_lembur_per_jam" 
-                        value="{{ old('rate_lembur_per_jam', $setting->rate_lembur_per_jam) }}"
-                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
-                        placeholder="Misal: 25000"
-                        required
-                    />
+
+            <!-- Pilihan Mode Perhitungan -->
+            <div class="p-4 bg-gray-50 rounded-2xl border border-gray-200 space-y-2">
+                <label class="block text-sm font-bold text-gray-800">Mode Perhitungan Lembur, Izin & Dinas</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-start p-3 border rounded-xl cursor-pointer transition"
+                           :class="metode === 'proporsional_173' ? 'bg-white border-rose-600 ring-2 ring-rose-500/20' : 'bg-white/60 border-gray-200 hover:bg-white'">
+                        <input type="radio" name="metode_perhitungan" value="proporsional_173" x-model="metode" class="mt-0.5 text-rose-700 focus:ring-rose-500">
+                        <div class="ml-3">
+                            <span class="block text-sm font-bold text-gray-900">Proporsional (1/173 × Gaji Pokok)</span>
+                            <span class="block text-xs text-gray-500 mt-0.5">Lembur, Izin & Alpha otomatis per jam dari gaji pokok, Dinas per divisi.</span>
+                        </div>
+                    </label>
+                    <label class="flex items-start p-3 border rounded-xl cursor-pointer transition"
+                           :class="metode === 'flat_manual' ? 'bg-white border-rose-600 ring-2 ring-rose-500/20' : 'bg-white/60 border-gray-200 hover:bg-white'">
+                        <input type="radio" name="metode_perhitungan" value="flat_manual" x-model="metode" class="mt-0.5 text-rose-700 focus:ring-rose-500">
+                        <div class="ml-3">
+                            <span class="block text-sm font-bold text-gray-900">Tarif Flat Manual</span>
+                            <span class="block text-xs text-gray-500 mt-0.5">Menggunakan nominal tetap yang diisi manual di bawah ini.</span>
+                        </div>
+                    </label>
                 </div>
-                <p class="text-xs text-gray-400 mt-1">Dikalikan total jam lembur yang disetujui atasan.</p>
             </div>
 
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Tarif Dinas Luar (Per Jam)</label>
-                <div class="relative">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
-                    <input 
-                        type="number" 
-                        name="rate_dinas_per_jam" 
-                        value="{{ old('rate_dinas_per_jam', $setting->rate_dinas_per_jam) }}"
-                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
-                        placeholder="Misal: 30000"
-                        required
-                    />
+            <!-- Info Mode 1/173 & Tarif Dinas Divisi -->
+            <div x-show="metode === 'proporsional_173'" x-cloak class="space-y-4">
+                <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-1">
+                    <p class="font-bold text-sm text-emerald-800"><i class="fa-solid fa-calculator mr-1"></i> Rumus Mode Proporsional 1/173 Aktif:</p>
+                    <ul class="list-disc pl-5 space-y-0.5">
+                        <li><strong>Lembur (+)</strong>: <code>Total Jam (Desimal) × (1/173 × Gaji Pokok)</code></li>
+                        <li><strong>Izin (-)</strong>: Khusus <em>Tidak Masuk</em> (8 jam/hari) & <em>Keluar Kantor</em> (sesuai jam/menit) × <code>(1/173 × Gaji Pokok)</code></li>
+                        <li><strong>Alpha (-)</strong>: <code>Jumlah Hari Alpha × 8 Jam × (1/173 × Gaji Pokok)</code></li>
+                    </ul>
                 </div>
-                <p class="text-xs text-gray-400 mt-1">Tunjangan perjalanan dinas berdasarkan total jam dinas luar.</p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Tarif Dinas Non-Marketing (Per PP)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
+                            <input 
+                                type="number" 
+                                name="tarif_dinas_non_marketing" 
+                                value="{{ old('tarif_dinas_non_marketing', $setting->tarif_dinas_non_marketing ?? 15000) }}"
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
+                            />
+                        </div>
+                        <p class="text-xs text-gray-400 mt-1">Default: Rp 15.000 per sekali pulang pergi.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Tarif Dinas Marketing (Per Keperluan)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
+                            <input 
+                                type="number" 
+                                name="tarif_dinas_marketing" 
+                                value="{{ old('tarif_dinas_marketing', $setting->tarif_dinas_marketing ?? 7500) }}"
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
+                            />
+                        </div>
+                        <p class="text-xs text-gray-400 mt-1">Default: Rp 7.500 per keperluan marketing.</p>
+                    </div>
+                </div>
             </div>
 
+            <!-- Form Tarif Flat Manual (Muncul saat mode flat_manual) -->
+            <div x-show="metode === 'flat_manual'" x-cloak class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Tarif Lembur (Per Jam)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
+                        <input 
+                            type="number" 
+                            name="rate_lembur_per_jam" 
+                            value="{{ old('rate_lembur_per_jam', $setting->rate_lembur_per_jam) }}"
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
+                            placeholder="Misal: 25000"
+                        />
+                    </div>
+                    <p class="text-xs text-gray-400 mt-1">Dikalikan total jam lembur yang disetujui atasan.</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Tarif Dinas Luar (Per Jam)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
+                        <input 
+                            type="number" 
+                            name="rate_dinas_per_jam" 
+                            value="{{ old('rate_dinas_per_jam', $setting->rate_dinas_per_jam) }}"
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
+                            placeholder="Misal: 30000"
+                        />
+                    </div>
+                    <p class="text-xs text-gray-400 mt-1">Tunjangan perjalanan dinas berdasarkan total jam dinas luar.</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Uang Saku Dinas (Per Hari - Fallback)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
+                        <input 
+                            type="number" 
+                            name="uang_saku_dinas_per_hari" 
+                            value="{{ old('uang_saku_dinas_per_hari', $setting->uang_saku_dinas_per_hari) }}"
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
+                        />
+                    </div>
+                    <p class="text-xs text-gray-400 mt-1">Digunakan jika rate per jam bernilai 0.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Potongan Alpha (Per Hari)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
+                            <input 
+                                type="number" 
+                                name="potongan_per_hari_alpha" 
+                                value="{{ old('potongan_per_hari_alpha', $setting->potongan_per_hari_alpha) }}"
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Potongan Izin (Per Pengajuan)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
+                            <input 
+                                type="number" 
+                                name="potongan_per_hari_izin" 
+                                value="{{ old('potongan_per_hari_izin', $setting->potongan_per_hari_izin) }}"
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
+                            />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Uang Bensin Dinas (Berlaku di kedua mode) -->
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Uang Bensin Dinas (Per Perjalanan Kendaraan Pribadi - Flat)</label>
                 <div class="relative">
@@ -213,50 +323,6 @@
                 <p class="text-xs text-gray-400 mt-1">Diberikan secara flat hanya untuk karyawan yang membawa kendaraan pribadi sendiri (bukan yang menumpang).</p>
             </div>
 
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Uang Saku Dinas (Per Hari - Fallback)</label>
-                <div class="relative">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
-                    <input 
-                        type="number" 
-                        name="uang_saku_dinas_per_hari" 
-                        value="{{ old('uang_saku_dinas_per_hari', $setting->uang_saku_dinas_per_hari) }}"
-                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
-                    />
-                </div>
-                <p class="text-xs text-gray-400 mt-1">Digunakan jika rate per jam bernilai 0.</p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-1">Potongan Alpha (Per Hari)</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
-                        <input 
-                            type="number" 
-                            name="potongan_per_hari_alpha" 
-                            value="{{ old('potongan_per_hari_alpha', $setting->potongan_per_hari_alpha) }}"
-                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
-                            required
-                        />
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-1">Potongan Izin (Per Hari)</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm font-bold">Rp</span>
-                        <input 
-                            type="number" 
-                            name="potongan_per_hari_izin" 
-                            value="{{ old('potongan_per_hari_izin', $setting->potongan_per_hari_izin) }}"
-                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-medium"
-                            required
-                        />
-                    </div>
-                </div>
-            </div>
-
             <button type="submit" class="w-full py-2.5 bg-rose-800 hover:bg-rose-900 text-white font-bold rounded-xl transition shadow-md mt-4">
                 Simpan Pengaturan Rate
             </button>
@@ -270,6 +336,7 @@
                 <tr class="bg-gray-50 border-b border-gray-200 text-xs font-bold uppercase text-gray-500">
                     <th class="p-4">Nama Karyawan</th>
                     <th class="p-4">Role</th>
+                    <th class="p-4">Divisi</th>
                     <th class="p-4">Gaji Pokok</th>
                     <th class="p-4 text-center">Aksi</th>
                 </tr>
@@ -282,13 +349,20 @@
                             <div class="text-xs text-gray-400">{{ $emp->email }}</div>
                         </td>
                         <td class="p-4 font-medium text-gray-600 uppercase text-xs">{{ $emp->role }}</td>
+                        <td class="p-4">
+                            @if(($emp->divisi ?? 'non_marketing') === 'marketing')
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Marketing</span>
+                            @else
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700">Non-Marketing</span>
+                            @endif
+                        </td>
                         <td class="p-4 font-bold text-gray-900">Rp {{ number_format($emp->gaji_pokok ?? 0, 0, ',', '.') }}</td>
                         <td class="p-4 text-center">
                             <button 
                                 @click="selectedUser = {{ json_encode($emp) }}; editSalaryModal = true"
                                 class="px-3 py-1.5 bg-rose-800 hover:bg-rose-900 text-white text-xs font-bold rounded-lg transition"
                             >
-                                <i class="fa-solid fa-pen-to-square"></i> Edit Gaji Pokok
+                                <i class="fa-solid fa-pen-to-square"></i> Edit Gaji & Divisi
                             </button>
                         </td>
                     </tr>
@@ -297,14 +371,21 @@
         </table>
     </div>
 
-    <!-- Modal Edit Gaji Pokok -->
+    <!-- Modal Edit Gaji Pokok & Divisi -->
     <div x-show="editSalaryModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <h3 class="text-lg font-bold text-gray-900">Edit Gaji Pokok <span x-text="selectedUser?.name"></span></h3>
+            <h3 class="text-lg font-bold text-gray-900">Edit Data Penggajian <span x-text="selectedUser?.name"></span></h3>
             
             <form :action="'/penggajian/employee/' + selectedUser?.id + '/salary'" method="POST" class="space-y-4">
                 @csrf
                 @method('PATCH')
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Divisi (Untuk Tarif Dinas Luar)</label>
+                    <select name="divisi" :value="selectedUser?.divisi ?? 'non_marketing'" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-sm font-semibold">
+                        <option value="non_marketing">Non-Marketing / Umum (Rp 15.000 / PP)</option>
+                        <option value="marketing">Marketing (Rp 7.500 / Keperluan)</option>
+                    </select>
+                </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Nominal Gaji Pokok (Rp)</label>
                     <input 
@@ -372,7 +453,7 @@
                         <span class="font-semibold text-rose-500" x-text="'-Rp ' + Number(selectedSlip?.potongan_absen || 0).toLocaleString('id-ID')"></span>
                     </div>
                     <div class="flex justify-between text-xs text-gray-700 pl-2">
-                        <span>Izin (<span x-text="selectedSlip?.jumlah_hari_izin"></span> Hari)</span>
+                        <span>Izin (<span x-text="Number(selectedSlip?.total_jam_izin || 0) > 0 ? selectedSlip?.total_jam_izin + ' Jam' : selectedSlip?.jumlah_hari_izin + ' Pengajuan'"></span>)</span>
                         <span class="font-semibold text-rose-500" x-text="'-Rp ' + Number(selectedSlip?.potongan_izin || 0).toLocaleString('id-ID')"></span>
                     </div>
                 </div>

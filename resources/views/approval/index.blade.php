@@ -1,7 +1,15 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="space-y-6" x-data="{ activeTab: 'izin' }">
+<div class="space-y-6" x-data="{
+    activeTab: '{{ $activeTab ?? request('tab', 'izin') }}',
+    switchTab(tab) {
+        this.activeTab = tab;
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tab);
+        window.history.replaceState({}, '', url.toString());
+    }
+}">
     <!-- Header -->
     <div>
         <h1 class="text-2xl font-bold text-gray-900">Dashboard Approval Atasan</h1>
@@ -10,26 +18,26 @@
 
     <!-- Tabs Navigation -->
     <div class="border-b border-gray-200 flex space-x-4 bg-white px-6 pt-3 rounded-2xl shadow-sm">
-        <button @click="activeTab = 'izin'" 
+        <button @click="switchTab('izin')" 
                 :class="activeTab === 'izin' ? 'border-rose-800 text-rose-800 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
                 class="py-3 px-4 border-b-2 font-medium text-sm transition-all flex items-center gap-2">
             <i class="fa-solid fa-file-signature"></i>
             <span>Izin Karyawan</span>
-            <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-800 font-semibold">{{ count($izin) }}</span>
+            <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-800 font-semibold">{{ $izin->total() }}</span>
         </button>
-        <button @click="activeTab = 'lembur'" 
+        <button @click="switchTab('lembur')" 
                 :class="activeTab === 'lembur' ? 'border-rose-800 text-rose-800 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
                 class="py-3 px-4 border-b-2 font-medium text-sm transition-all flex items-center gap-2">
             <i class="fa-solid fa-business-time"></i>
             <span>Lembur</span>
-            <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-800 font-semibold">{{ count($lembur) }}</span>
+            <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-800 font-semibold">{{ $lembur->total() }}</span>
         </button>
-        <button @click="activeTab = 'dinas'" 
+        <button @click="switchTab('dinas')" 
                 :class="activeTab === 'dinas' ? 'border-rose-800 text-rose-800 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
                 class="py-3 px-4 border-b-2 font-medium text-sm transition-all flex items-center gap-2">
             <i class="fa-solid fa-building-user"></i>
             <span>Dinas Luar</span>
-            <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-800 font-semibold">{{ count($dinas) }}</span>
+            <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-800 font-semibold">{{ $dinas->total() }}</span>
         </button>
     </div>
 
@@ -103,6 +111,11 @@
                 </tbody>
             </table>
         </div>
+        @if($izin->hasPages())
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50/50">
+                {{ $izin->links() }}
+            </div>
+        @endif
     </div>
 
     <!-- Tab 2: Lembur -->
@@ -160,6 +173,11 @@
                 </tbody>
             </table>
         </div>
+        @if($lembur->hasPages())
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50/50">
+                {{ $lembur->links() }}
+            </div>
+        @endif
     </div>
 
     <!-- Tab 3: Dinas -->
@@ -234,6 +252,46 @@
                 </tbody>
             </table>
         </div>
+        @if($dinas->hasPages())
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50/50">
+                {{ $dinas->links() }}
+            </div>
+        @endif
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const savedSubmitScroll = sessionStorage.getItem('approval_scroll_y');
+        const savedReloadScroll = sessionStorage.getItem('approval_reload_scroll_y');
+        const navEntry = performance.getEntriesByType('navigation')[0];
+        const isReload = navEntry && navEntry.type === 'reload';
+
+        if (savedSubmitScroll !== null) {
+            requestAnimationFrame(function () {
+                window.scrollTo({ top: parseInt(savedSubmitScroll, 10), behavior: 'instant' });
+            });
+            sessionStorage.removeItem('approval_scroll_y');
+            sessionStorage.removeItem('approval_reload_scroll_y');
+        } else if (isReload && savedReloadScroll !== null) {
+            requestAnimationFrame(function () {
+                window.scrollTo({ top: parseInt(savedReloadScroll, 10), behavior: 'instant' });
+            });
+            sessionStorage.removeItem('approval_reload_scroll_y');
+        } else {
+            sessionStorage.removeItem('approval_scroll_y');
+            sessionStorage.removeItem('approval_reload_scroll_y');
+        }
+
+        document.querySelectorAll('form[method="POST"]').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                sessionStorage.setItem('approval_scroll_y', String(window.scrollY));
+            });
+        });
+
+        window.addEventListener('beforeunload', function () {
+            sessionStorage.setItem('approval_reload_scroll_y', String(window.scrollY));
+        });
+    });
+</script>
 @endsection

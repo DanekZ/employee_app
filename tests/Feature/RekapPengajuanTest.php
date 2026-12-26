@@ -93,3 +93,81 @@ test('atasan and admin can filter rekap by status', function () {
     $responseFilterApproved->assertSee('Rumah Sakit');
     $responseFilterApproved->assertDontSee('Liburan');
 });
+
+test('atasan and admin can filter rekap by date range', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $karyawan = User::factory()->create(['role' => 'karyawan']);
+
+    LeaveRequest::create([
+        'user_id' => $karyawan->id,
+        'jenis' => 'tidak_masuk',
+        'tujuan' => 'Izin Dalam Rentang',
+        'tanggal_mulai' => '2026-12-10',
+        'keterangan' => 'Keperluan keluarga',
+        'status' => 'approved',
+    ]);
+
+    LeaveRequest::create([
+        'user_id' => $karyawan->id,
+        'jenis' => 'tidak_masuk',
+        'tujuan' => 'Izin Luar Rentang',
+        'tanggal_mulai' => '2026-12-25',
+        'keterangan' => 'Libur akhir tahun',
+        'status' => 'approved',
+    ]);
+
+    OvertimeRequest::create([
+        'user_id' => $karyawan->id,
+        'tanggal' => '2026-12-12',
+        'jam_mulai' => '17:00:00',
+        'jam_selesai' => '19:00:00',
+        'lokasi_lembur' => 'Lembur Dalam Rentang',
+        'alasan' => 'Rilis fitur',
+        'status' => 'approved',
+    ]);
+
+    OvertimeRequest::create([
+        'user_id' => $karyawan->id,
+        'tanggal' => '2026-12-01',
+        'jam_mulai' => '17:00:00',
+        'jam_selesai' => '19:00:00',
+        'lokasi_lembur' => 'Lembur Luar Rentang',
+        'alasan' => 'Maintenance',
+        'status' => 'approved',
+    ]);
+
+    OfficeTrip::create([
+        'user_id' => $karyawan->id,
+        'tanggal' => '2026-12-15',
+        'tujuan_alamat' => 'Dinas Dalam Rentang',
+        'jam_keluar' => '09:00:00',
+        'jam_kembali' => '15:00:00',
+        'alat_transportasi' => 'kendaraan_dinas',
+        'alasan' => 'Kunjungan klien',
+        'status' => 'approved',
+    ]);
+
+    OfficeTrip::create([
+        'user_id' => $karyawan->id,
+        'tanggal' => '2026-11-28',
+        'tujuan_alamat' => 'Dinas Luar Rentang',
+        'jam_keluar' => '09:00:00',
+        'jam_kembali' => '15:00:00',
+        'alat_transportasi' => 'kendaraan_dinas',
+        'alasan' => 'Survey',
+        'status' => 'approved',
+    ]);
+
+    $response = $this->actingAs($admin)->get(route('approval.rekap', [
+        'tanggal_mulai' => '2026-12-05',
+        'tanggal_selesai' => '2026-12-20',
+    ]));
+
+    $response->assertStatus(200);
+    $response->assertSee('Izin Dalam Rentang');
+    $response->assertDontSee('Izin Luar Rentang');
+    $response->assertSee('Lembur Dalam Rentang');
+    $response->assertDontSee('Lembur Luar Rentang');
+    $response->assertSee('Dinas Dalam Rentang');
+    $response->assertDontSee('Dinas Luar Rentang');
+});

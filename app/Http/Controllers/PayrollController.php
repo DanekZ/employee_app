@@ -19,17 +19,20 @@ class PayrollController extends Controller
         $periode = $request->input('periode', now()->format('Y-m'));
 
         $setting = SalarySetting::firstOrCreate([], [
+            'metode_perhitungan' => 'proporsional_173',
             'rate_lembur_per_jam' => 0,
             'rate_dinas_per_jam' => 0,
             'potongan_per_hari_alpha' => 0,
             'potongan_per_hari_izin' => 0,
             'uang_saku_dinas_per_hari' => 0,
             'uang_bensin_per_dinas' => 0,
+            'tarif_dinas_non_marketing' => 15000,
+            'tarif_dinas_marketing' => 7500,
         ]);
 
         $employees = User::whereIn('role', ['karyawan', 'atasan'])
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'role', 'gaji_pokok']);
+            ->get(['id', 'name', 'email', 'role', 'divisi', 'gaji_pokok']);
 
         $payslips = Payslip::with('user')
             ->where('periode', $periode)
@@ -85,34 +88,49 @@ class PayrollController extends Controller
     public function updateSettings(Request $request)
     {
         $validated = $request->validate([
-            'rate_lembur_per_jam' => 'required|numeric|min:0',
-            'rate_dinas_per_jam' => 'required|numeric|min:0',
-            'potongan_per_hari_alpha' => 'required|numeric|min:0',
-            'potongan_per_hari_izin' => 'required|numeric|min:0',
+            'metode_perhitungan' => 'nullable|in:proporsional_173,flat_manual',
+            'rate_lembur_per_jam' => 'nullable|numeric|min:0',
+            'rate_dinas_per_jam' => 'nullable|numeric|min:0',
+            'potongan_per_hari_alpha' => 'nullable|numeric|min:0',
+            'potongan_per_hari_izin' => 'nullable|numeric|min:0',
             'uang_saku_dinas_per_hari' => 'nullable|numeric|min:0',
             'uang_bensin_per_dinas' => 'nullable|numeric|min:0',
+            'tarif_dinas_non_marketing' => 'nullable|numeric|min:0',
+            'tarif_dinas_marketing' => 'nullable|numeric|min:0',
         ]);
 
         $setting = SalarySetting::firstOrCreate([]);
-        $setting->update($validated);
+        $setting->update([
+            'metode_perhitungan' => $validated['metode_perhitungan'] ?? $setting->metode_perhitungan ?? 'proporsional_173',
+            'rate_lembur_per_jam' => $validated['rate_lembur_per_jam'] ?? $setting->rate_lembur_per_jam ?? 0,
+            'rate_dinas_per_jam' => $validated['rate_dinas_per_jam'] ?? $setting->rate_dinas_per_jam ?? 0,
+            'potongan_per_hari_alpha' => $validated['potongan_per_hari_alpha'] ?? $setting->potongan_per_hari_alpha ?? 0,
+            'potongan_per_hari_izin' => $validated['potongan_per_hari_izin'] ?? $setting->potongan_per_hari_izin ?? 0,
+            'uang_saku_dinas_per_hari' => $validated['uang_saku_dinas_per_hari'] ?? $setting->uang_saku_dinas_per_hari ?? 0,
+            'uang_bensin_per_dinas' => $validated['uang_bensin_per_dinas'] ?? $setting->uang_bensin_per_dinas ?? 0,
+            'tarif_dinas_non_marketing' => $validated['tarif_dinas_non_marketing'] ?? $setting->tarif_dinas_non_marketing ?? 15000,
+            'tarif_dinas_marketing' => $validated['tarif_dinas_marketing'] ?? $setting->tarif_dinas_marketing ?? 7500,
+        ]);
 
         return redirect()->back()->with('success', 'Pengaturan rate penggajian berhasil diperbarui.');
     }
 
     /**
-     * Update Gaji Pokok Per Karyawan (Khusus Atasan)
+     * Update Gaji Pokok & Divisi Per Karyawan (Khusus Atasan)
      */
     public function updateEmployeeSalary(Request $request, User $user)
     {
         $validated = $request->validate([
             'gaji_pokok' => 'required|numeric|min:0',
+            'divisi' => 'nullable|in:non_marketing,marketing',
         ]);
 
         $user->update([
             'gaji_pokok' => $validated['gaji_pokok'],
+            'divisi' => $validated['divisi'] ?? $user->divisi ?? 'non_marketing',
         ]);
 
-        return redirect()->back()->with('success', "Gaji pokok untuk {$user->name} berhasil diperbarui.");
+        return redirect()->back()->with('success', "Data penggajian untuk {$user->name} berhasil diperbarui.");
     }
 
     /**

@@ -118,6 +118,20 @@
                 @error('alasan') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
             </div>
 
+            @if((auth()->user()->divisi ?? 'non_marketing') === 'marketing')
+                <div class="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl">
+                    <label for="jumlah_keperluan" class="block text-sm font-semibold text-gray-800 mb-1">
+                        Jumlah Keperluan (Marketing) <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="number" id="jumlah_keperluan" name="jumlah_keperluan" value="{{ old('jumlah_keperluan', 1) }}" min="1" required
+                           class="w-full sm:w-48 rounded-xl border-gray-300 shadow-sm focus:border-rose-500 focus:ring-rose-500 text-sm py-2.5 bg-white">
+                    <p class="text-xs text-blue-700 mt-1.5">
+                        <i class="fa-solid fa-circle-info mr-1"></i> Khusus divisi Marketing, benefit dinas dihitung berdasarkan jumlah keperluan (Rp 7.500 / keperluan).
+                    </p>
+                    @error('jumlah_keperluan') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                </div>
+            @endif
+
             <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
                 <a href="{{ route('dinas.index') }}" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-xl text-sm transition-colors">
                     Batal
